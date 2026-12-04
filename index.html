@@ -151,7 +151,7 @@ details p,details li{color:var(--dim);font-size:15px;max-width:80ch}
       <button class="btn alt" id="kOctDn" aria-label="Keyboard octave down">Oct −</button>
       <span id="kOctLbl">C3–B5</span>
       <button class="btn alt" id="kOctUp" aria-label="Keyboard octave up">Oct +</button>
-      <span class="sp">Computer keys: A W S E D F T G Y H U J K · Z/X octave (keys &amp; pads) · 1–7 chord pads · Space play</span>
+      <span class="sp">Computer keys: A W S E D F T G Y H U J K · Z/X octave · 1–7 chord pads · Space play</span>
     </div>
     <div class="kbdscroll"><div class="kbd" id="kbd"></div></div>
   </div>
@@ -690,7 +690,7 @@ document.querySelectorAll('[data-k]').forEach(el=>{
 });
 function changed(k){
   if(k==='bpm')S.bpm=Math.min(240,Math.max(40,S.bpm||100));
-  if(['key','scale','mode','ext','voicing','inv','trig','showOut','oct'].includes(k)){buildPads();buildMap();markKeys();drawRoll()}
+  if(['key','scale','mode','ext','voicing','inv','trig','showOut'].includes(k)){buildPads();buildMap();markKeys();drawRoll()}
   if(['arpPat','arpOct','latch'].includes(k))rebuildPool();
   if(k==='arp'&&!S.arp){arpHeld.clear();latchMap.clear();rebuildPool()}
   if(k==='latch'&&!S.latch){latchMap.clear();arpHeld.forEach((v,id)=>latchMap.set(id,v));rebuildPool()}
@@ -709,9 +709,6 @@ function buildPads(){
   for(let i=0;i<L;i++){const root=degNote(i,o,0),tri=rawChord(root,'Diatonic',3);h+=`<button class="pad" data-i="${i}"><b>${S.scale==='Chromatic'?i+1:roman(i,tri)}</b><span>${esc(nameOf(root,'Diatonic',S.ext))}</span><small>key ${i+1}</small></button>`}
   $('pads').innerHTML=h;
 }
-/* pads follow Transpose input and the Z/X computer-key octave */
-var cOct=0;
-const padOct=()=>Math.max(-3,Math.min(3,(S.oct||0)+(cOct||0)));
 /* chord map UI */
 const INV_OPTS=[['g','Default'],['0','Root'],['1','1st inv'],['2','2nd inv'],['3','3rd inv'],['auto','Auto voice-lead']];
 function buildMap(){
@@ -734,7 +731,7 @@ $('map').addEventListener('change',e=>{const s=e.target.closest('[data-mi]');if(
 $('map').addEventListener('click',e=>{const b=e.target.closest('[data-aud]');if(b)audition(+b.dataset.aud)});
 const audT={};function audition(i){clearTimeout(audT[i]);padDown(i);audT[i]=setTimeout(()=>padUp(i),700)}
 $('mapReset').onclick=()=>{for(let i=0;i<12;i++)S.map[i]={v:'def',inv:'g'};saveSettings();buildPads();buildMap();toast('Chord map reset')};
-function padChord(i,pv){const base=48+S.key>=55?36+S.key:48+S.key,o=Math.round((base-S.key)/12)+padOct(),root=degNote(i,o,0);const notes=buildChord(root,{mode:'Diatonic',preview:pv});return {root,notes,name:nameOf(root,'Diatonic',S.ext)}}
+function padChord(i,pv){const base=48+S.key>=55?36+S.key:48+S.key,o=Math.round((base-S.key)/12),root=degNote(i,o,0);const notes=buildChord(root,{mode:'Diatonic',preview:pv});return {root,notes,name:nameOf(root,'Diatonic',S.ext)}}
 function padDown(i){const el=$('pads').children[i];if(!el)return;el.classList.add('on');$('snapInfo').textContent=`Chord pad ${i+1} in ${NOTE[S.key]} ${S.scale}`;inputOn('pad'+i,0,100,padChord(i))}
 function padUp(i){const el=$('pads').children[i];if(el)el.classList.remove('on');inputOff('pad'+i)}
 $('pads').addEventListener('pointerdown',e=>{const b=e.target.closest('.pad');if(!b)return;e.preventDefault();const i=+b.dataset.i,id=e.pointerId;clearTimeout(audT[i]);padDown(i);const up=ev=>{if(ev.pointerId!==id)return;padUp(i);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up)};window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up)});
@@ -809,8 +806,7 @@ $('kOctDn').onclick=()=>{kBase=Math.max(24,kBase-12);buildKbd()};
 $('kOctUp').onclick=()=>{kBase=Math.min(84,kBase+12);buildKbd()};
 
 /* computer keyboard */
-const KMAP={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyF:5,KeyT:6,KeyG:7,KeyY:8,KeyH:9,KeyU:10,KeyJ:11,KeyK:12,KeyO:13,KeyL:14,KeyP:15,Semicolon:16};
-function octMsg(){buildMap();toast('Computer keys & pads octave '+(cOct>=0?'+':'')+cOct)}
+const KMAP={KeyA:0,KeyW:1,KeyS:2,KeyE:3,KeyD:4,KeyF:5,KeyT:6,KeyG:7,KeyY:8,KeyH:9,KeyU:10,KeyJ:11,KeyK:12,KeyO:13,KeyL:14,KeyP:15,Semicolon:16};let cOct=0;
 const padKey=c=>{const m=/^(?:Digit|Numpad)([1-7])$/.exec(c);return m?+m[1]-1:-1};
 const typing=el=>el.closest&&(el.closest('textarea')||(el.closest('input')&&/^(text|number|search|email)$/.test(el.type)));
 const ours=c=>c==='Space'||c==='KeyZ'||c==='KeyX'||padKey(c)>=0||c in KMAP;
@@ -820,8 +816,8 @@ window.addEventListener('keydown',e=>{
   e.preventDefault();
   if(c==='Space'){if(!e.repeat)playing?stop():play();return}
   if(e.repeat)return;
-  if(c==='KeyZ'){cOct=Math.max(-3,cOct-1);octMsg();return}
-  if(c==='KeyX'){cOct=Math.min(3,cOct+1);octMsg();return}
+  if(c==='KeyZ'){cOct=Math.max(-3,cOct-1);toast('Computer keys octave '+(cOct>=0?'+':'')+cOct);return}
+  if(c==='KeyX'){cOct=Math.min(3,cOct+1);toast('Computer keys octave '+(cOct>=0?'+':'')+cOct);return}
   const pk=padKey(c);if(pk>=0){padDown(pk);return}
   inputOn('c'+c,60+KMAP[c]+12*cOct,100);
 });
